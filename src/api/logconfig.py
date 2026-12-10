@@ -54,7 +54,13 @@ def configure_logging(level: int, service_name: str) -> None:
     handler.setFormatter(
         ecs_logging.StdlibFormatter(
             extra={"service": {"name": service_name}},
-            exclude_fields=["log.original", "color_message"],
+            exclude_fields=[
+            "ecs.version",
+            "log.logger",
+            "log.origin",
+            "log.original",
+            "color_message",
+            ],
         )
     )
 
