@@ -20,7 +20,9 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
+from sqlalchemy import text
 from starlette.middleware.cors import CORSMiddleware
 
 from api.resources.redis import close_redis_pool
@@ -58,7 +60,17 @@ def get_application() -> FastAPI:
 
     application.include_router(router, prefix=API_PREFIX)
 
-    Instrumentator(excluded_handlers=["/metrics"]).instrument(
+    @application.get("/readyz", include_in_schema=False)
+    def readiness():
+        """Accept traffic only when the metadata database can answer queries."""
+        try:
+            with Dependencies.meta_conn.connect() as connection:
+                connection.execute(text("SELECT 1")).scalar_one()
+        except Exception:
+            return JSONResponse(status_code=503, content={"status": "not ready"})
+        return {"status": "ready"}
+
+    Instrumentator(excluded_handlers=["/metrics", "/readyz"]).instrument(
         application,
         latency_lowr_buckets=(
             0.01,
