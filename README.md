@@ -37,6 +37,24 @@ sudo podman-compose up
 uv run pytest
 ```
 
+### Readiness
+
+`GET /readyz` returns `200 {"status":"ready"}` when a lightweight `SELECT 1`
+query succeeds against the metadata database, or `503 {"status":"not ready"}`
+if the check fails. Redis is optional (requests fall back to the database), so it
+does not gate readiness. The endpoint is outside the `/api` prefix.
+
+Deployment manifests are maintained in Gitlab's `ensembl-k8s-manifests` under `ensembl-web/ensembl-k8s-manifests/-/blob/k8s123-migration/ensembl-web-metadata-api/deployment.yaml`
+on the `k8s123-migration` branch. The shared CI templates clone that branch,
+select the application directory using `${BE_MANIFEST_DIR:-${CI_PROJECT_TITLE}}`,
+and apply environment overrides from `env/` (review deployments use `env/dev/`).
+This repo's `k8s/` directory is not used by that deployment pipeline.
+
+The readiness probe in the shared deployment checks `/readyz` on port 8014
+every 5 seconds, with a 2-second timeout. A failed check marks the pod unready;
+a successful check makes it eligible for traffic again.
+Readiness requires another ready pod to maintain service during restarts.
+
 ### Format code
 ```bash
 uv run black src/api
